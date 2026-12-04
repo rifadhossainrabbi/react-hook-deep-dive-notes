@@ -23,5 +23,19 @@
     "eslint-config-next": "16.4.2",
     "tailwindcss": "^4",
     "typescript": "^5"
-  }
+  },
+  "description": "> **আমার শেখার নোট** --- React ও Next.js-এ function reference, Effect\r > dependency এবং memoization কীভাবে কাজ করে।",
+  "main": "index.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rifadhossainrabbi/react-hook-deep-dive-notes.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/rifadhossainrabbi/react-hook-deep-dive-notes/issues"
+  },
+  "homepage": "https://github.com/rifadhossainrabbi/react-hook-deep-dive-notes#readme"
 }
