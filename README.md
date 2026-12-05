@@ -1,289 +1,197 @@
-# React Hooks শেখার নোট: `useCallback`
+# React useMemo Hook Practice
 
-> এই README-টি আমার Next.js + React project-এ `useCallback` শেখার জন্য
-> তৈরি। এখানে `src/app/components/Banner.tsx` component ব্যবহার করে ধাপে
-> ধাপে বিষয়টি বোঝানো হয়েছে।
+A small Next.js + React practice project demonstrating how the `useMemo` Hook caches a calculated value and recalculates it only when its dependencies change.
 
-## সূচিপত্র
+## What This Example Demonstrates
 
-1.  [আমাদের project-এর বর্তমান অবস্থা](#১-আমাদের-project-এর-বর্তমান-অবস্থা)
-2.  [প্রথমে সাধারণ function বুঝি](#২-প্রথমে-সাধারণ-function-বুঝি)
-3.  [Component re-render হলে কী হয়](#৩-component-re-render-হলে-কী-হয়)
-4.  [`useCallback` কী](#৪-usecallback-কী)
-5.  [আমাদের Banner component-এ
-    ব্যবহার](#৫-আমাদের-banner-component-এ-ব্যবহার)
-6.  [Dependency array বুঝি](#৬-dependency-array-বুঝি)
-7.  [Stale closure কী](#৭-stale-closure-কী)
-8.  [`useCallback` কখন কাজে লাগে](#৮-usecallback-কখন-কাজে-লাগে)
-9.  [Practice task](#৯-practice-task)
-10. [দ্রুত মনে রাখার বিষয়](#১০-দ্রুত-মনে-রাখার-বিষয়)
+This example calculates 10% VAT from a product price.
 
-------------------------------------------------------------------------
+- **Count** is an unrelated state.
+- **Price** is the state used by the VAT calculation.
+- `useMemo` remembers the previous VAT result while `price` remains unchanged.
+- When `price` changes, the VAT calculation runs again.
 
-## ১. আমাদের project-এর বর্তমান অবস্থা
+## Technologies
 
-আমাদের project-এ `Banner` component আছে:
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
 
-``` text
+## Project Files
+
+```text
 src/
-└── app/
-    ├── components/
-    │   └── Banner.tsx
-    └── page.tsx
+├── app/
+│   └── page.tsx
+└── components/
+    ├── Banner.tsx
+    └── UseMemoExample.tsx
 ```
 
-`page.tsx` থেকে `Banner` component দেখানো হচ্ছে। তাই নতুন page বানানোর
-দরকার নেই। আপাতত `Banner.tsx`-এই practice করব।
+## useMemo Example
 
-## ২. প্রথমে সাধারণ function বুঝি
+File: `src/components/UseMemoExample.tsx`
 
-``` tsx
-const sayHello = () => {
-  console.log('Hello');
-};
-```
+```tsx
+"use client";
 
-এটি একটি সাধারণ JavaScript function। এটি call করলে browser-এর Console-এ
-`Hello` দেখা যাবে।
+import { useMemo, useState } from "react";
 
-``` tsx
-sayHello();
-```
-
-মনে রাখি:
-
--   `sayHello` লিখলে function-এর reference বোঝায়।
--   `sayHello()` লিখলে function-টি call হয়।
-
-## ৩. Component re-render হলে কী হয়
-
-আমাদের component-এ state থাকলে state update হওয়ার পর React component-টি
-আবার render করে।
-
-``` tsx
-const [count, setCount] = useState(0);
-
-const sayHello = () => {
-  console.log('Hello');
-};
-```
-
-প্রতিবার component function আবার execute হলে component-এর ভেতরে লেখা
-সাধারণ `sayHello` function-টিও সাধারণত নতুন function reference পায়।
-
-ধারণাগতভাবে:
-
-  Render            `sayHello` reference
-  ----------------- ----------------------
-  প্রথম render       Function A
-  পরের render       Function B
-  তার পরের render   Function C
-
-Function-এর কাজ একই, কিন্তু reference আলাদা হতে পারে।
-
-এটি নিজে কোনো bug নয়। তবে function-টি যদি `useEffect`-এর dependency হয়
-অথবা `React.memo` করা child component-এ prop হিসেবে পাঠানো হয়, তখন
-reference বদলানোর কারণে অতিরিক্ত কাজ হতে পারে।
-
-## ৪. `useCallback` কী
-
-`useCallback` হলো React Hook, যা dependency একই থাকা পর্যন্ত callback
-function-এর reference ধরে রাখতে সাহায্য করে।
-
-``` tsx
-import { useCallback } from 'react';
-
-const sayHello = useCallback(() => {
-  console.log('Hello');
-}, []);
-```
-
-এখানে:
-
--   `useCallback`-এর প্রথম argument হলো function।
--   দ্বিতীয় argument হলো dependency array।
--   `[]` খালি, কারণ এই callback-এর ভেতরে কোনো props বা state ব্যবহার করা
-    হয়নি।
-
-খালি dependency array থাকলে সাধারণ re-render-এর মধ্যেও React একই callback
-reference ব্যবহার করে।
-
-## ৫. আমাদের Banner component-এ ব্যবহার
-
-`src/app/components/Banner.tsx` ফাইলটি এভাবে লিখে পরীক্ষা করতে পারি:
-
-``` tsx
-'use client';
-
-import { useCallback, useEffect, useState } from 'react';
-
-export default function Banner() {
+const UseMemoExample = () => {
   const [count, setCount] = useState(0);
+  const [price, setPrice] = useState(100);
 
-  const sayHello = useCallback(() => {
-    console.log('Hello');
-  }, []);
-
-  console.log('Banner render হয়েছে');
-
-  useEffect(() => {
-    console.log('sayHello dependency-এর কারণে Effect চলছে');
-  }, [sayHello]);
+  const vat = useMemo(() => {
+    console.log("VAT Calculation Running");
+    return (price * 10) / 100;
+  }, [price]);
 
   return (
-    <div>
-      <h2>Count: {count}</h2>
+    <section className="min-h-[400px] flex items-center justify-center px-4 py-10">
+      <div className="w-full max-w-lg bg-white shadow-xl rounded-2xl p-8 border">
+        <h1 className="text-3xl font-bold text-center mb-2 text-gray-800">
+          React useMemo Hook
+        </h1>
 
-      <button onClick={() => setCount((previous) => previous + 1)}>
-        Increase
-      </button>
+        <p className="text-center text-gray-500 mb-8">
+          Understanding Value Memoization
+        </p>
 
-      <button onClick={sayHello}>
-        Say Hello
-      </button>
-    </div>
+        <div className="bg-blue-50 p-5 rounded-xl mb-5">
+          <h2 className="text-xl font-semibold text-gray-800">
+            Count: {count}
+          </h2>
+          <p className="text-sm text-gray-500 mt-1">
+            Increase count without changing the price.
+          </p>
+          <button
+            onClick={() => setCount((prev) => prev + 1)}
+            className="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg transition"
+          >
+            Increase Count
+          </button>
+        </div>
+
+        <div className="bg-green-50 p-5 rounded-xl mb-5">
+          <h2 className="text-xl font-semibold text-gray-800">
+            Price: {price} Tk
+          </h2>
+          <p className="text-sm text-gray-500 mt-1">
+            Changing price recalculates VAT.
+          </p>
+          <button
+            onClick={() => setPrice((prev) => prev + 100)}
+            className="mt-4 bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-lg transition"
+          >
+            Increase Price
+          </button>
+        </div>
+
+        <div className="bg-purple-50 p-5 rounded-xl text-center">
+          <h2 className="text-xl font-semibold text-purple-800">
+            VAT Calculation (10%)
+          </h2>
+          <p className="text-3xl font-bold text-purple-700 mt-3">
+            {vat} Tk
+          </p>
+        </div>
+
+        <p className="text-xs text-gray-400 text-center mt-6">
+          Open the browser console to see when the VAT calculation runs.
+        </p>
+      </div>
+    </section>
+  );
+};
+
+export default UseMemoExample;
+```
+
+## Add the Component Below the Banner
+
+File: `src/app/page.tsx`
+
+```tsx
+import Banner from "@/components/Banner";
+import UseMemoExample from "@/components/UseMemoExample";
+
+export default function Home() {
+  return (
+    <main>
+      <Banner />
+      <UseMemoExample />
+    </main>
   );
 }
 ```
 
-### কোডটি কীভাবে কাজ করে?
+If your `Banner` component is stored in a different folder, keep the import path used by your project.
 
-1.  Page প্রথমবার load হলে `count`-এর মান `0` থাকে।
-2.  `Increase` button চাপলে `setCount` state update করে।
-3.  state update হওয়ার কারণে `Banner` আবার render হয়।
-4.  `useCallback` callback-এর আগের reference ধরে রাখে, কারণ dependency
-    `[]` পরিবর্তন হয়নি।
-5.  `useEffect`-এর dependency `sayHello`-এর reference একই থাকায় শুধু এই
-    কারণে Effect আবার চলে না।
-6.  `Say Hello` button চাপলে callback call হয় এবং Console-এ `Hello` দেখা
-    যায়।
+## How It Works
 
-**খেয়াল রাখবে:** `Banner render হয়েছে` component-এর প্রতিটি render-এ log
-হবে। কিন্তু `sayHello dependency-এর কারণে Effect চলছে` dependency বদলালে
-চলে। Development Strict Mode-এ initial render বা Effect-এর অতিরিক্ত log
-দেখা যেতে পারে।
+The key part is:
 
-## ৬. Dependency array বুঝি
-
-### উদাহরণ A: খালি dependency
-
-``` tsx
-const sayHello = useCallback(() => {
-  console.log('Hello');
-}, []);
+```tsx
+const vat = useMemo(() => {
+  console.log("VAT Calculation Running");
+  return (price * 10) / 100;
+}, [price]);
 ```
 
-Callback-এর ভেতরে কোনো reactive state বা prop ব্যবহার করা হয়নি। তাই
-dependency array খালি।
+- The callback calculates 10% of `price`.
+- `[price]` is the dependency array.
+- If `price` has not changed, React can reuse the cached result.
+- If `price` changes, React recalculates the VAT.
 
-### উদাহরণ B: `count` dependency
+### Expected Behavior
 
-``` tsx
-const showCount = useCallback(() => {
-  console.log(count);
-}, [count]);
-```
+| User action | Count | Price | VAT | VAT recalculates? |
+|---|---:|---:|---:|---|
+| Initial render | 0 | 100 Tk | 10 Tk | Yes |
+| Increase Count once | 1 | 100 Tk | 10 Tk | No |
+| Increase Count again | 2 | 100 Tk | 10 Tk | No |
+| Increase Price once | 2 | 200 Tk | 20 Tk | Yes |
+| Increase Price again | 2 | 300 Tk | 30 Tk | Yes |
 
-এখানে callback-এর ভেতরে `count` ব্যবহার করা হয়েছে। তাই `count`
-dependency-তে দিতে হবে।
+**Note:** React Strict Mode in development may invoke render-related logic more than once to help detect side effects. Therefore, the initial console log count may differ in development.
 
--   `count` একই থাকলে আগের callback reference রাখা হয়।
--   `count` পরিবর্তন হলে নতুন callback reference তৈরি হয়।
+## How to Run
 
-### গুরুত্বপূর্ণ: dependency বাদ দিলে কী হতে পারে?
+1. Install the project dependencies:
 
-``` tsx
-const showCount = useCallback(() => {
-  console.log(count);
-}, []);
-```
+   ```bash
+   npm install
+   ```
 
-এটি ভুল হতে পারে। কারণ callback পুরোনো `count` value ধরে রাখতে পারে। একে
-**stale closure** বলা হয়।
+2. Start the development server:
 
-## ৭. Stale closure কী
+   ```bash
+   npm run dev
+   ```
 
-Callback যখন আগের render-এর state বা prop value ধরে রাখে, অথচ আমরা নতুন
-value আশা করি, তখন stale closure সমস্যা দেখা দিতে পারে।
+3. Open `http://localhost:3000` in your browser.
+4. Open Developer Tools → Console.
+5. Click **Increase Count** and **Increase Price** to observe the difference.
 
-ভুল উদাহরণ:
+## useMemo vs useCallback
 
-``` tsx
-const showCount = useCallback(() => {
-  console.log(count);
-}, []);
-```
+| Hook | What it memoizes |
+|---|---|
+| `useMemo` | A calculated value |
+| `useCallback` | A function reference |
 
-সঠিক উদাহরণ:
+## Important Note
 
-``` tsx
-const showCount = useCallback(() => {
-  console.log(count);
-}, [count]);
-```
+`useMemo` is a performance optimization, not a requirement for every calculation. Use it when caching a calculation is useful; avoid adding it unnecessarily.
 
-আর state-এর আগের value ব্যবহার করে update করতে চাইলে functional update
-কাজে লাগে:
+## Learning Progress
 
-``` tsx
-const increase = useCallback(() => {
-  setCount((previous) => previous + 1);
-}, []);
-```
-
-এখানে callback-এর ভেতরে `count` সরাসরি পড়া হচ্ছে না। তাই `count`
-dependency-তে দেওয়ার প্রয়োজন নেই।
-
-## ৮. `useCallback` কখন কাজে লাগে
-
-1.  `React.memo` দিয়ে memoize করা child component-এ function prop
-    পাঠালে।
-2.  কোনো Hook-এর dependency হিসেবে function ব্যবহার করলে এবং reference
-    স্থিতিশীল রাখা প্রয়োজন হলে।
-3.  Profiler দিয়ে অপ্রয়োজনীয় render বা কাজ শনাক্ত করার পর performance
-    optimization প্রয়োজন হলে।
-
-### কখন ব্যবহার না করলেও চলে?
-
--   Function-এর reference অন্য কোথাও গুরুত্বপূর্ণ নয়।
--   Function কোনো memoized child-এ prop হিসেবে পাঠানো হচ্ছে না।
--   বাস্তবে performance সমস্যা নেই।
-
-শুধু function আছে বলেই সব function-এ `useCallback` ব্যবহার করতে হবে না।
-
-## ৯. Practice task
-
-নিজে `Banner.tsx`-এ নিচের কাজগুলো করো:
-
--   [ ] `count` নামে state তৈরি করো, initial value `0` রাখো।
--   [ ] Increase button দিয়ে count বাড়াও।
--   [ ] `sayHello` নামে callback তৈরি করো।
--   [ ] callback-এর dependency হিসেবে `[]` ব্যবহার করো।
--   [ ] `useEffect`-এ `[sayHello]` dependency দিয়ে একটি console message
-    দেখাও।
--   [ ] Increase button কয়েকবার চাপ দিয়ে Console পর্যবেক্ষণ করো।
--   [ ] `Say Hello` button চাপ দিয়ে callback call করো।
--   [ ] এবার callback-এর dependency-তে `[count]` দিয়ে কী পরিবর্তন হয়
-    পরীক্ষা করো।
-
-## ১০. দ্রুত মনে রাখার বিষয়
-
--   Component re-render হলে component-এর body আবার execute হয়।
--   সাধারণ function প্রতিবার render-এ নতুন reference পেতে পারে।
--   `useCallback` dependency না বদলালে callback reference স্থিতিশীল রাখতে
-    সাহায্য করে।
--   `[]` মানে callback-এর কোনো reactive dependency নেই।
--   callback-এর ভেতরে state বা prop ব্যবহার করলে সঠিক dependency দিতে
-    হবে।
--   `useCallback` function call করে না; function reference দেয়।
--   `useCallback` এবং `useMemo` এক জিনিস নয়।
--   `useCallback` সব function-এ ব্যবহার করা প্রয়োজন নেই।
-
-------------------------------------------------------------------------
-
-## পরের ধাপে শিখব
-
--   [ ] `React.memo` কীভাবে কাজ করে
--   [ ] `React.memo` + `useCallback` দিয়ে Parent--Child example
--   [ ] `useCallback` এবং `useMemo`-এর পার্থক্য
--   [ ] React DevTools দিয়ে re-render পর্যবেক্ষণ
+- [x] `useEffect`
+- [x] `useCallback`
+- [x] `useMemo` — basic concept and dependency array
+- [ ] `useRef`
+- [ ] `React.memo`
+- [ ] `useReducer`
+- [ ] Custom Hooks
+- [ ] Context API
